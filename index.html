@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vencimentos Mobile</title>
+  <style>
+    :root {
+      --bg:#f4f7fb; --card:#ffffff; --text:#172033; --muted:#6b7280;
+      --brand:#0d6efd; --danger:#dc3545; --ok:#1f9d55; --line:#e5e7eb;
+      --shadow:0 10px 30px rgba(15,23,42,.09); --radius:18px;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background:var(--bg); color:var(--text); padding:14px;
+    }
+    .app { max-width:520px; margin:0 auto; }
+    header {
+      position:sticky; top:0; z-index:5; background:linear-gradient(180deg, var(--bg) 80%, rgba(244,247,251,0));
+      padding:8px 0 14px;
+    }
+    .top-bar {
+      background:var(--card); border-radius:18px; box-shadow:var(--shadow);
+      padding:12px; border:1px solid var(--line); display:flex; align-items:center; gap:12px;
+    }
+    .menu-btn {
+      width:46px; height:46px; border:0; border-radius:14px; background:#111827; color:white;
+      font-size:1.4rem; font-weight:900; cursor:pointer;
+    }
+    .top-title { flex:1; }
+    h1 { font-size:1.25rem; margin:0 0 2px; }
+    .sub { color:var(--muted); font-size:.84rem; margin:0; }
+    .backdrop {
+      position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:30; display:none;
+    }
+    .backdrop.open { display:block; }
+    .drawer {
+      position:fixed; top:0; left:0; height:100dvh; width:min(84vw, 340px);
+      background:var(--card); z-index:31; box-shadow:0 20px 60px rgba(0,0,0,.25);
+      transform:translateX(-105%); transition:.22s ease; padding:18px; overflow:auto;
+      border-radius:0 22px 22px 0;
+    }
+    .drawer.open { transform:translateX(0); }
+    .drawer-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px; }
+    .close-btn { border:0; background:#f1f5f9; border-radius:12px; width:40px; height:40px; font-size:1.3rem; cursor:pointer; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+    .stat { background:#f8fafc; border:1px solid var(--line); border-radius:14px; padding:10px; }
+    .stat b { display:block; font-size:1.35rem; }
+    .tools { display:flex; gap:8px; margin-top:12px; }
+    .tools button, .tools label {
+      flex:1; display:flex; align-items:center; justify-content:center; min-height:44px;
+      border:0; border-radius:14px; background:#111827; color:white; font-weight:700;
+      font-size:.92rem; cursor:pointer; text-align:center;
+    }
+    input[type=file] { display:none; }
+    .section-title { display:flex; align-items:center; justify-content:space-between; margin:18px 2px 10px; }
+    .section-title h2 { font-size:1.05rem; margin:0; }
+    .pill { border-radius:999px; background:#e8f1ff; color:#0b5ed7; padding:4px 10px; font-weight:700; font-size:.85rem; }
+    .client-list { display:flex; flex-direction:column; gap:10px; }
+    .client-btn {
+      width:100%; border:0; border-radius:18px; background:var(--card); box-shadow:var(--shadow);
+      padding:15px; text-align:left; cursor:pointer; border-left:6px solid var(--brand);
+      display:flex; justify-content:space-between; gap:10px; align-items:center;
+    }
+    .client-btn.vencido { border-left-color:var(--danger); }
+    .name { font-weight:800; font-size:1.02rem; }
+    .meta { color:var(--muted); font-size:.86rem; margin-top:3px; }
+    .index { min-width:34px; height:34px; border-radius:50%; background:#eef2ff; display:grid; place-items:center; font-weight:800; }
+    .empty { background:var(--card); border:1px dashed #cbd5e1; color:var(--muted); border-radius:18px; padding:24px; text-align:center; }
+    details { margin-top:18px; background:var(--card); border-radius:18px; box-shadow:var(--shadow); overflow:hidden; border:1px solid var(--line); }
+    summary { padding:15px; font-weight:800; cursor:pointer; list-style:none; }
+    summary::-webkit-details-marker { display:none; }
+    .details-body { padding:0 12px 14px; }
+    .toast {
+      position:fixed; left:50%; bottom:18px; transform:translateX(-50%); max-width:92%; padding:12px 14px;
+      background:#111827; color:white; border-radius:999px; box-shadow:var(--shadow); display:none; z-index:20;
+      font-size:.9rem;
+    }
+    .status { margin-top:10px; color:var(--muted); font-size:.82rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="top-bar">
+        <button class="menu-btn" type="button" onclick="abrirMenu()" aria-label="Abrir menu">☰</button>
+        <div class="top-title">
+          <h1>Vencimentos de Hoje</h1>
+          <p class="sub">Toque no cliente para abrir o WhatsApp e remover da lista.</p>
+        </div>
+      </div>
+    </header>
+
+    <div id="backdrop" class="backdrop" onclick="fecharMenu()"></div>
+    <aside id="drawer" class="drawer" aria-label="Menu lateral">
+      <div class="drawer-head">
+        <div>
+          <h1>Menu</h1>
+          <p class="sub">Resumo e importação/exportação</p>
+        </div>
+        <button class="close-btn" type="button" onclick="fecharMenu()" aria-label="Fechar menu">×</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span>Hoje</span><b id="countHoje">0</b></div>
+        <div class="stat"><span>Vencidos</span><b id="countVencidos">0</b></div>
+      </div>
+      <div class="tools">
+        <label for="importFile">Importar</label>
+        <button type="button" onclick="exportarClientes()">Exportar</button>
+      </div>
+      <input id="importFile" type="file" accept=".json,application/json" onchange="importarClientes(this.files[0]); this.value='';" />
+      <div class="status" id="status">Carregando...</div>
+    </aside>
+
+    <section>
+      <div class="section-title">
+        <h2>Clientes que vencem hoje</h2>
+        <span class="pill" id="dataHoje"></span>
+      </div>
+      <div id="listaHoje" class="client-list"></div>
+    </section>
+
+    <details id="menuVencidos">
+      <summary>Clientes vencidos ocultos <span class="pill" id="badgeVencidos">0</span></summary>
+      <div class="details-body">
+        <div id="listaVencidos" class="client-list"></div>
+      </div>
+    </details>
+  </div>
+  <div id="toast" class="toast"></div>
+
+<script>
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyHKKeGamiImtqK0G-DJpJI3E_y83ZlVQq6A3kjW0LmRE9iRvNuG3VCOQmpt_s2XwLIrg/exec';
+let clientes = [];
+
+function abrirMenu() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('backdrop').classList.add('open');
+}
+function fecharMenu() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('backdrop').classList.remove('open');
+}
+function hojeBR() {
+  return new Date().toLocaleDateString('pt-BR', {timeZone:'America/Sao_Paulo'})
+    .split('/').map(p => p.padStart(2,'0')).join('/');
+}
+function parseDataBR(data) {
+  if (!data) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(data)) {
+    const [a,m,d] = data.split('T')[0].split('-').map(Number);
+    return new Date(a, m - 1, d);
+  }
+  const partes = String(data).split('/');
+  if (partes.length !== 3) return null;
+  const [d,m,a] = partes.map(Number);
+  return new Date(a, m - 1, d);
+}
+function normalizarData(data) {
+  if (!data) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(data)) {
+    const [a,m,d] = data.split('T')[0].split('-');
+    return `${d}/${m}/${a}`;
+  }
+  return String(data);
+}
+function dataHojeObj() {
+  const h = new Date();
+  return new Date(h.getFullYear(), h.getMonth(), h.getDate());
+}
+function telefoneZap(tel) {
+  let n = String(tel || '').replace(/\D/g, '');
+  if (n && !n.startsWith('55')) n = '55' + n;
+  return n;
+}
+function clienteAtivo(c) {
+  return c && !c.arquivado && !c.oculto && !c.desativado && !c.avisado && !c.clicado;
+}
+function vencimentoStatus(c) {
+  const data = parseDataBR(c.data);
+  if (!data) return 'outro';
+  const h = dataHojeObj();
+  if (data.getTime() === h.getTime()) return 'hoje';
+  if (data < h) return 'vencido';
+  return 'outro';
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 2600);
+}
+function salvarLocal() {
+  localStorage.setItem('clientesCache', JSON.stringify(clientes));
+}
+async function sincronizarBackend() {
+  try {
+    await fetch(`${WEB_APP_URL}?action=bulk_update_clients`, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({clients: clientes})
+    });
+  } catch(e) {
+    console.warn('Sem sincronizar com backend:', e);
+  }
+}
+async function carregarClientes() {
+  document.getElementById('dataHoje').textContent = hojeBR();
+  try {
+    const r = await fetch(`${WEB_APP_URL}?action=get_all_clients`);
+    const data = await r.json();
+    if (Array.isArray(data)) {
+      clientes = data.map(c => ({
+        ...c,
+        id: c.id || String(c.telefone || '').replace(/\D/g,'').slice(-5),
+        data: normalizarData(c.data),
+        telefone: String(c.telefone || '').replace(/\D/g,'')
+      }));
+      salvarLocal();
+      document.getElementById('status').textContent = 'Dados carregados da nuvem.';
+    } else {
+      throw new Error('Resposta inválida');
+    }
+  } catch(e) {
+    const cache = localStorage.getItem('clientesCache');
+    clientes = cache ? JSON.parse(cache) : [];
+    document.getElementById('status').textContent = cache ? 'Usando dados salvos neste aparelho.' : 'Importe um arquivo clientes.json.';
+  }
+  renderizar();
+}
+function renderizar() {
+  const hoje = clientes.filter(c => clienteAtivo(c) && vencimentoStatus(c) === 'hoje');
+  const vencidos = clientes.filter(c => clienteAtivo(c) && vencimentoStatus(c) === 'vencido');
+  document.getElementById('countHoje').textContent = hoje.length;
+  document.getElementById('countVencidos').textContent = vencidos.length;
+  document.getElementById('badgeVencidos').textContent = vencidos.length;
+  renderLista('listaHoje', hoje, false);
+  renderLista('listaVencidos', vencidos, true);
+}
+function renderLista(id, lista, numerar) {
+  const box = document.getElementById(id);
+  if (!lista.length) {
+    box.innerHTML = '<div class="empty">Nenhum cliente nesta lista.</div>';
+    return;
+  }
+  box.innerHTML = lista.map((c, i) => `
+    <button class="client-btn ${numerar ? 'vencido' : ''}" onclick="enviarWhats('${escapeHtml(c.id)}')">
+      <span>
+        <span class="name">${escapeHtml(c.nome)}</span>
+        <span class="meta">Venc.: ${escapeHtml(c.data)} • ${escapeHtml(c.telefone || 'sem telefone')}</span>
+      </span>
+      ${numerar ? `<span class="index">${i+1}</span>` : '<span class="index">›</span>'}
+    </button>
+  `).join('');
+}
+function mensagemCliente(c) {
+  const hora = new Date().getHours();
+  const saudacao = hora >= 6 && hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+  const status = vencimentoStatus(c) === 'vencido' ? 'está vencido desde' : 'vence hoje';
+  return `${saudacao}! Lembrete: seu vencimento ${status} *${c.data}*. O pagamento via PIX pode ser feito no número: *11947406124* (Waldemar Jose Luiz)`;
+}
+async function enviarWhats(id) {
+  const c = clientes.find(x => String(x.id) === String(id));
+  if (!c) return;
+  const tel = telefoneZap(c.telefone);
+  if (!tel) { toast('Cliente sem telefone válido.'); return; }
+  c.avisado = true;
+  c.clicado = true;
+  c.oculto = false;
+  salvarLocal();
+  renderizar();
+  window.open(`https://wa.me/${tel}?text=${encodeURIComponent(mensagemCliente(c))}`, '_blank');
+  toast(`${c.nome} saiu da lista.`);
+  sincronizarBackend();
+}
+function exportarClientes() {
+  fecharMenu();
+  const blob = new Blob([JSON.stringify(clientes, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'clientes.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importarClientes(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data)) throw new Error('JSON precisa ser uma lista.');
+      clientes = data.map(c => ({
+        ...c,
+        id: c.id || String(c.telefone || '').replace(/\D/g,'').slice(-5),
+        data: normalizarData(c.data),
+        telefone: String(c.telefone || '').replace(/\D/g,'')
+      }));
+      salvarLocal();
+      renderizar();
+      sincronizarBackend();
+      document.getElementById('status').textContent = 'Arquivo importado com sucesso.';
+      toast('Clientes importados.');
+      fecharMenu();
+    } catch(e) {
+      toast('Erro ao importar JSON.');
+    }
+  };
+  reader.readAsText(file);
+}
+carregarClientes();
+</script>
+</body>
+</html>
